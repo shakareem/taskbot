@@ -1,7 +1,5 @@
 package main
 
-// сюда писать код
-
 import (
 	"context"
 )
