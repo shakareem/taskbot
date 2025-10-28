@@ -2,20 +2,37 @@ package main
 
 import (
 	"context"
+	"log"
+
+	"gitlab.vk-golang.ru/vk-golang/lectures/04_net2/99_hw/taskbot/server" //TODO: change to hw4/server
 )
 
 var (
-	// @BotFather в телеграме даст вам токен. Если захотите потыкать своего бота через телегу - используйте именно его
-	BotToken = "XXX"
-
-	// Урл, в который будет стучаться телега при получении сообщения от пользователя.
-	// Может быть как айпишником личной виртуалки, так и просто выдан сервисом для деплоя
+	BotToken   = "XXX"
 	WebhookURL = "https://525f2cb5.ngrok.io"
 )
 
 func startTaskBot(ctx context.Context) error {
-	// Сюда пишите ваш код
-	return nil
+	strorage := server.NewInMemoryStorage()
+	server := server.NewBotServer(strorage)
+
+	errChan := make(chan error)
+
+	go func(errChan chan<- error) {
+		log.Println("Starting server")
+		err := server.Server.ListenAndServe()
+		if err != nil {
+			log.Println("Failed to start server")
+			errChan <- err
+		}
+	}(errChan)
+
+	select {
+	case <-ctx.Done():
+		return nil
+	case err := <-errChan:
+		return err
+	}
 }
 
 func main() {
