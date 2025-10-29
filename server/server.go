@@ -48,21 +48,16 @@ func (s *BotServer) handleRequests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	answer, err := s.handleMessage(upd.Message.From.UserName, upd.Message.Text)
+	err = s.handleMessage(upd.Message)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	respBody, err := json.Marshal(&answer)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
+	// надо отправлять POST с двумя form value: chat_id и text
+	// w.Write([]byte(answer))
+}
 
-	_, err = w.Write(respBody)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
+func (s *BotServer) sendMessage(chatID int64, text string) {
+	// TODO
 }

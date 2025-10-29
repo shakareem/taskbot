@@ -13,8 +13,8 @@ var (
 )
 
 func startTaskBot(ctx context.Context) error {
-	strorage := server.NewInMemoryStorage()
-	server := server.NewBotServer(strorage)
+	storage := server.NewInMemoryStorage()
+	server := server.NewBotServer(storage)
 
 	errChan := make(chan error)
 
