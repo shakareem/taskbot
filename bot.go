@@ -14,7 +14,7 @@ var (
 
 func startTaskBot(ctx context.Context) error {
 	storage := server.NewInMemoryStorage()
-	server := server.NewBotServer(storage)
+	server := server.NewBotServer(storage, BotToken)
 
 	errChan := make(chan error)
 

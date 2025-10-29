@@ -25,9 +25,7 @@ var (
 	ResolveCommand  = regexp.MustCompile(`^resolve_\d+$`)
 )
 
-var errBadMessage = errors.New("wrong command")
-
-func (s *BotServer) handleMessage(msg *tgbotapi.Message) error {
+func (s *BotServer) handleMessage(msg *tgbotapi.Message) {
 	switch cmd := msg.Command(); {
 	case cmd == TasksCommand:
 		s.handleTasksCommand(msg.Chat)
@@ -46,12 +44,9 @@ func (s *BotServer) handleMessage(msg *tgbotapi.Message) error {
 	case ResolveCommand.MatchString(cmd):
 		taskID := getNumSuffix(cmd)
 		s.handleResolveCommand(msg.Chat, taskID)
-
 	default:
-		return errBadMessage
+		s.sendMessage(msg.Chat.ID, "Неверная команда")
 	}
-
-	return nil
 }
 
 func (s *BotServer) handleTasksCommand(chat *tgbotapi.Chat) {
@@ -136,53 +131,57 @@ func (s *BotServer) handleOwnerCommand(chat *tgbotapi.Chat) {
 }
 
 func (s *BotServer) handleAssignCommand(chat *tgbotapi.Chat, taskID uint64) {
-	taskText, author, prevAssignee, err := s.Storage.AssignTaskTo(taskID, User{chat.UserName, chat.ID})
+	prevTask, err := s.Storage.AssignTaskTo(taskID, User{chat.UserName, chat.ID})
 	if errors.Is(err, ErrTaskNotFound) {
 		s.sendMessage(chat.ID, fmt.Sprintf("Нет задачи с id=%d", taskID))
 	}
 
-	s.sendMessage(chat.ID, fmt.Sprintf("Задача \"%s\" назначена на вас", taskText))
+	s.sendMessage(chat.ID, fmt.Sprintf("Задача \"%s\" назначена на вас", prevTask.Text))
 
-	s.sendMessage(
-		author.ChatID,
-		fmt.Sprintf("Задача \"%s\" назначена на @%s", taskText, chat.UserName),
-	)
+	if chat.ID != prevTask.Author.ChatID && !prevTask.IsAssigned {
+		s.sendMessage(
+			prevTask.Author.ChatID,
+			fmt.Sprintf("Задача \"%s\" назначена на @%s", prevTask.Text, chat.UserName),
+		)
+	}
 
+	prevAssignee := prevTask.Assignee
 	if prevAssignee != (User{}) {
 		s.sendMessage(
 			prevAssignee.ChatID,
-			fmt.Sprintf("Задача \"%s\" назначена на @%s", taskText, chat.UserName),
+			fmt.Sprintf("Задача \"%s\" назначена на @%s", prevTask.Text, chat.UserName),
 		)
 	}
 }
 
 func (s *BotServer) handleUnassignCommand(chat *tgbotapi.Chat, taskID uint64) {
-	taskText, author, err := s.Storage.UnassignTask(taskID, User{chat.UserName, chat.ID})
+	task, err := s.Storage.UnassignTask(taskID, User{chat.UserName, chat.ID})
 	if errors.Is(err, ErrTaskNotFound) {
 		s.sendMessage(chat.ID, fmt.Sprintf("Нет задачи с id=%d", taskID))
 	}
 
 	if errors.Is(err, ErrBadAssignee) {
 		s.sendMessage(chat.ID, "Задача не на вас")
+		return
 	}
 
 	s.sendMessage(chat.ID, "Принято")
-	s.sendMessage(author.ChatID, fmt.Sprintf(
-		"Задача \"%s\" осталась без исполнителя", taskText,
+	s.sendMessage(task.Author.ChatID, fmt.Sprintf(
+		"Задача \"%s\" осталась без исполнителя", task.Text,
 	))
 }
 
 func (s *BotServer) handleResolveCommand(chat *tgbotapi.Chat, taskID uint64) {
-	taskText, author, err := s.Storage.ResolveTask(taskID, User{chat.UserName, chat.ID})
+	task, err := s.Storage.ResolveTask(taskID, User{chat.UserName, chat.ID})
 	if errors.Is(err, ErrTaskNotFound) {
 		s.sendMessage(chat.ID, fmt.Sprintf("Нет задачи с id=%d", taskID))
 	}
 
 	s.sendMessage(chat.ID, fmt.Sprintf(
-		"Задача \"%s\" выполнена", taskText,
+		"Задача \"%s\" выполнена", task.Text,
 	))
-	s.sendMessage(author.ChatID, fmt.Sprintf(
-		"Задача \"%s\" выполнена @%s", taskText, chat.UserName,
+	s.sendMessage(task.Author.ChatID, fmt.Sprintf(
+		"Задача \"%s\" выполнена @%s", task.Text, chat.UserName,
 	))
 }
 

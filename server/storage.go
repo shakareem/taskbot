@@ -21,9 +21,9 @@ type User struct {
 type Storage interface {
 	GetAllTasks() []Task
 	AddTask(author User, text string) Task
-	AssignTaskTo(taskID uint64, assignee User) (string, User, User, error)
-	UnassignTask(taskID uint64, user User) (string, User, error)
-	ResolveTask(taskID uint64, user User) (string, User, error)
+	AssignTaskTo(taskID uint64, assignee User) (Task, error)
+	UnassignTask(taskID uint64, user User) (Task, error)
+	ResolveTask(taskID uint64, user User) (Task, error)
 	GetTasksByAuthor(author string) []Task
 	GetTasksByAssignee(assignee string) []Task
 }
@@ -63,49 +63,49 @@ func (s *InMemoryStorage) AddTask(author User, text string) Task {
 	return newTask
 }
 
-func (s *InMemoryStorage) AssignTaskTo(ID uint64, assignee User) (string, User, User, error) {
+func (s *InMemoryStorage) AssignTaskTo(ID uint64, assignee User) (Task, error) {
 	i := slices.IndexFunc(s.Tasks, func(t Task) bool {
 		return t.ID == ID
 	})
 
 	if i == -1 {
-		return "", User{}, User{}, ErrTaskNotFound
+		return Task{}, ErrTaskNotFound
 	}
 
-	prevAssignee := s.Tasks[i].Assignee
+	prevTask := s.Tasks[i]
 
 	s.Tasks[i].Assignee = assignee
 	s.Tasks[i].IsAssigned = true
 
-	return s.Tasks[i].Text, s.Tasks[i].Author, prevAssignee, nil
+	return prevTask, nil
 }
 
-func (s *InMemoryStorage) UnassignTask(ID uint64, user User) (string, User, error) {
+func (s *InMemoryStorage) UnassignTask(ID uint64, user User) (Task, error) {
 	i := slices.IndexFunc(s.Tasks, func(t Task) bool {
 		return t.ID == ID
 	})
 
 	if i == -1 {
-		return "", User{}, ErrTaskNotFound
+		return Task{}, ErrTaskNotFound
 	}
 
 	if s.Tasks[i].Assignee != user {
-		return "", User{}, ErrBadAssignee
+		return Task{}, ErrBadAssignee
 	}
 
 	s.Tasks[i].Assignee = User{}
 	s.Tasks[i].IsAssigned = false
 
-	return s.Tasks[i].Text, s.Tasks[i].Author, nil
+	return s.Tasks[i], nil
 }
 
-func (s *InMemoryStorage) ResolveTask(ID uint64, user User) (string, User, error) {
+func (s *InMemoryStorage) ResolveTask(ID uint64, user User) (Task, error) {
 	i := slices.IndexFunc(s.Tasks, func(t Task) bool {
 		return t.ID == ID
 	})
 
 	if i == -1 {
-		return "", User{}, ErrTaskNotFound
+		return Task{}, ErrTaskNotFound
 	}
 
 	task := s.Tasks[i]
@@ -116,7 +116,7 @@ func (s *InMemoryStorage) ResolveTask(ID uint64, user User) (string, User, error
 		s.Tasks = slices.Delete(s.Tasks, i, i+1)
 	}
 
-	return task.Text, task.Author, nil
+	return task, nil
 }
 
 func (s *InMemoryStorage) GetTasksByAuthor(author string) []Task {
