@@ -2,24 +2,32 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
+	"os"
 
-	"gitlab.vk-golang.ru/vk-golang/lectures/04_net2/99_hw/taskbot/server" //TODO: change to hw4/server
+	"gitlab.vk-golang.ru/vk-golang/lectures/04_net2/99_hw/taskbot/server"
 )
 
 var (
-	BotToken   = "XXX"
-	WebhookURL = "https://525f2cb5.ngrok.io"
+	BotToken   = os.Getenv("TELEGRAM_BOT_TOKEN")
+	WebhookURL = "no webhook" // set manually for now
 )
 
 func startTaskBot(ctx context.Context) error {
 	storage := server.NewInMemoryStorage()
 	server := server.NewBotServer(storage, BotToken)
 
+	log.Println("Setting webhook to", WebhookURL)
+	if err := server.SetWebhook(WebhookURL); err != nil {
+		return fmt.Errorf("failed to set webhook: %w", err)
+	}
+	log.Println("Webhook set successfully")
+
 	errChan := make(chan error)
 
 	go func(errChan chan<- error) {
-		log.Println("Starting server")
+		log.Println("Starting server on port 8081")
 		err := server.Server.ListenAndServe()
 		if err != nil {
 			log.Println("Failed to start server")

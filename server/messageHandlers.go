@@ -15,6 +15,8 @@ const (
 	NewCommand   = "new"
 	MyCommand    = "my"
 	OwnerCommand = "owner"
+	HelpCommand  = "help"
+	StartCommand = "start"
 
 	NoTasksResponse = "Нет задач"
 )
@@ -27,6 +29,8 @@ var (
 
 func (s *BotServer) handleMessage(msg *tgbotapi.Message) {
 	switch cmd := msg.Command(); {
+	case cmd == HelpCommand, cmd == StartCommand:
+		s.handleHelpCommand(msg.Chat)
 	case cmd == TasksCommand:
 		s.handleTasksCommand(msg.Chat)
 	case cmd == NewCommand:
@@ -46,6 +50,7 @@ func (s *BotServer) handleMessage(msg *tgbotapi.Message) {
 		s.handleResolveCommand(msg.Chat, taskID)
 	default:
 		s.sendMessage(msg.Chat.ID, "Неверная команда")
+		s.handleHelpCommand(msg.Chat)
 	}
 }
 
@@ -183,6 +188,22 @@ func (s *BotServer) handleResolveCommand(chat *tgbotapi.Chat, taskID uint64) {
 	s.sendMessage(task.Author.ChatID, fmt.Sprintf(
 		"Задача \"%s\" выполнена @%s", task.Text, chat.UserName,
 	))
+}
+
+func (s *BotServer) handleHelpCommand(chat *tgbotapi.Chat) {
+	helpText := `Доступные команды:
+/help - показать это сообщение
+/tasks - показать список всех задач
+/new <текст задачи> - создать новую задачу
+/my - показать задачи, назначенные на меня
+/owner - показать задачи, созданные мной
+
+Команды для управления задачами:
+/assign_N - назначить задачу с ID=N на себя
+/unassign_N - снять с себя задачу с ID=N
+/resolve_N - отметить задачу с ID=N как выполненную`
+
+	s.sendMessage(chat.ID, helpText)
 }
 
 func getNumSuffix(s string) uint64 {

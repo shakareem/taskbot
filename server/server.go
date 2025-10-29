@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -17,12 +18,32 @@ type BotServer struct {
 	BotToken string
 }
 
-const PORT = ":8081"
+const Port = ":8081"
+
+func (s *BotServer) SetWebhook(webhookURL string) error {
+	apiURL := fmt.Sprintf(tgbotapi.APIEndpoint, s.BotToken, "setWebhook")
+
+	values := url.Values{}
+	values.Set("url", webhookURL)
+
+	resp, err := http.PostForm(apiURL, values)
+	if err != nil {
+		return fmt.Errorf("failed to set webhook: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("webhook setup failed with status %d: %s", resp.StatusCode, string(body))
+	}
+
+	return nil
+}
 
 func NewBotServer(storage Storage, botToken string) *BotServer {
 	s := &BotServer{
 		Server: http.Server{
-			Addr: PORT,
+			Addr: Port,
 		},
 		Storage:  storage,
 		BotToken: botToken,
@@ -35,20 +56,34 @@ func NewBotServer(storage Storage, botToken string) *BotServer {
 
 func (s *BotServer) handleRequests(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
+
+	log.Printf("Received %s request from %s\n", r.Method, r.RemoteAddr)
+
 	if r.Method != http.MethodPost {
+		log.Printf("Wrong method: %s\n", r.Method)
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
+		log.Printf("Failed to read body: %v\n", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
+	log.Printf("Received update: %s\n", string(data))
+
 	upd := &tgbotapi.Update{}
 	err = json.Unmarshal(data, upd)
 	if err != nil {
+		log.Printf("Failed to parse update: %v\n", err)
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	if upd.Message == nil {
+		log.Println("Update contains no message")
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
