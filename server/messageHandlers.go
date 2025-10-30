@@ -185,9 +185,12 @@ func (s *BotServer) handleResolveCommand(chat *tgbotapi.Chat, taskID uint64) {
 	s.sendMessage(chat.ID, fmt.Sprintf(
 		"Задача \"%s\" выполнена", task.Text,
 	))
-	s.sendMessage(task.Author.ChatID, fmt.Sprintf(
-		"Задача \"%s\" выполнена @%s", task.Text, chat.UserName,
-	))
+
+	if chat.ID != task.Author.ChatID {
+		s.sendMessage(task.Author.ChatID, fmt.Sprintf(
+			"Задача \"%s\" выполнена @%s", task.Text, chat.UserName,
+		))
+	}
 }
 
 func (s *BotServer) handleHelpCommand(chat *tgbotapi.Chat) {
