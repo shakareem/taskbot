@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 
-	"gitlab.vk-golang.ru/vk-golang/lectures/04_net2/99_hw/taskbot/server"
+	"github.com/shakareem/taskbot/server"
 )
 
 var (
